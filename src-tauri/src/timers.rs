@@ -192,7 +192,7 @@ pub fn spawn_ticker(app: AppHandle, sh: Arc<Shared>) {
                     had_any = false;
                     emit(&app);
                     // hide the overlay again unless the buff monitor (or edit mode) still needs it
-                    if sh.run.lock().is_none() && !sh.edit_mode.load(Ordering::Relaxed) {
+                    if sh.run.lock().is_none() && !sh.edit_mode.load(Ordering::Relaxed) && !crate::roster::running() {
                         crate::hide_overlay(&app);
                     }
                 }

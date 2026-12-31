@@ -1,12 +1,12 @@
 # Trợ thủ Buff
 
-Ứng dụng Windows (Tauri 2) theo dõi buff trên màn hình game, đếm hồi chiêu và báo bằng giọng nói. Có thêm hẹn giờ thủ công và macro phím (tùy chọn).
+Ứng dụng Windows (Tauri 2) theo dõi buff trên màn hình game, đếm hồi chiêu và báo bằng giọng nói. Có thêm hẹn giờ thủ công và đếm số lần chết của đội.
 
 ## Tính năng
 
 - **Theo dõi buff:** nhận diện icon buff trên hình game, đếm hiệu lực / hồi chiêu, đọc 5-4-3-2-1 và báo khi sẵn sàng. Hiện số đếm trên cửa sổ nổi phía trên game.
+- **Đếm chết:** đọc khung đội, đếm số lần mỗi người bị hạ, báo ai đang ở xa, xuất ảnh hoặc CSV. Bật tắt riêng đếm chết, gần/xa và chọn cột cần theo dõi.
 - **Hẹn giờ:** gán một phím, bấm trong game là bắt đầu đếm ngược số giây bạn đặt, hiện trên cửa sổ nổi và báo khi hết giờ.
-- **Macro:** ghi hoặc soạn chuỗi phím / click chuột, gán phím tắt để chạy.
 
 ## Tải và cài đặt
 
@@ -19,7 +19,7 @@
 
 Yêu cầu: Windows 10 / 11 64-bit có **Microsoft Edge WebView2 Runtime** (Windows 11 có sẵn; nếu app không mở được trên Windows 10, tải WebView2 tại [trang của Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/)).
 
-**Cập nhật:** app tự kiểm tra bản mới khi mở và hiện hộp thoại hỏi; bấm **Cập nhật ngay** là app tự tải, thay file và mở lại. Muốn kiểm tra thủ công: **Cài đặt › Phiên bản › Kiểm tra cập nhật**. (Bản đầu tiên có tính năng này vẫn phải tải zip thủ công một lần.) Cấu hình, buff, hẹn giờ và macro nằm trong `%APPDATA%com.macroflow.recovereduff-assistant`, không bị mất khi cập nhật.
+**Cập nhật:** app tự kiểm tra bản mới khi mở và hiện hộp thoại hỏi; bấm **Cập nhật ngay** là app tự tải, thay file và mở lại. Muốn kiểm tra thủ công: **Cài đặt › Phiên bản › Kiểm tra cập nhật**. (Bản đầu tiên có tính năng này vẫn phải tải zip thủ công một lần.) Cấu hình, buff và hẹn giờ nằm trong `%APPDATA%\com.macroflow.recovered\buff-assistant`, không bị mất khi cập nhật.
 
 Mỗi lần có commit mới vào nhánh `main`, GitHub Actions tự build và đăng bản mới lên Releases (bản cũ bị xóa), nên link trên luôn là bản mới nhất.
 
@@ -28,7 +28,7 @@ Mỗi lần có commit mới vào nhánh `main`, GitHub Actions tự build và �
 1. **Thiết lập game:** chọn cửa sổ game → **Dùng cửa sổ này** → **Chụp game** lúc buff đang hiện → khoanh **Vùng tìm kiếm** quanh thanh buff → **Lưu**.
 2. Chuyển sang **Thêm buff mới**, khoanh sát icon buff, điền hiệu lực và hồi chiêu → **Thêm buff**.
 3. Về **Theo dõi** → **Bắt đầu theo dõi** (hoặc đặt phím tắt trong **Cài đặt › Phím tắt** để bật/tắt ngay trong game).
-4. Tùy chọn: tạo **Hẹn giờ** hoặc **Macro** ở các trang tương ứng.
+4. Tùy chọn: tạo **Hẹn giờ** ở trang tương ứng.
 
 ## Trợ thủ Buff làm gì với game
 
@@ -36,14 +36,14 @@ Phần **theo dõi buff** chỉ nhìn hình. App chụp hình cửa sổ game (b
 
 Hai tính năng **tùy chọn** sẽ tương tác với bàn phím:
 
+- **Đếm chết:** đọc khung đội, đếm số lần mỗi người bị hạ, báo ai đang ở xa, xuất ảnh hoặc CSV. Bật tắt riêng đếm chết, gần/xa và chọn cột cần theo dõi.
 - **Hẹn giờ:** dùng hook bàn phím cấp thấp của Windows để biết khi bạn bấm phím đã gán. Hook chỉ nghe, không chặn và không đổi phím.
-- **Macro:** gửi phím và click chuột vào game bằng `SendInput`. Đây là giả lập thao tác. Nhiều game cấm macro, hãy đọc kỹ luật của game trước khi dùng.
 
-Nếu không tạo hẹn giờ hay macro nào, app không gán phím nào ngoài phím bật/tắt theo dõi (nếu bạn đặt).
+Nếu không tạo hẹn giờ nào, app không gán phím nào ngoài phím bật/tắt theo dõi (nếu bạn đặt).
 
 **Mạng:** app không gửi dữ liệu đi đâu. Giao diện chỉ tải font từ Google Fonts; khi không có mạng thì dùng font hệ thống.
 
-**Quyền Admin:** nếu game chạy bằng quyền Admin thì app cũng phải chạy bằng quyền Admin, nếu không phím tắt, hẹn giờ và macro sẽ không hoạt động trong game.
+**Quyền Admin:** nếu game chạy bằng quyền Admin thì app cũng phải chạy bằng quyền Admin, nếu không phím tắt và hẹn giờ sẽ không hoạt động trong game.
 
 ## Chạy từ mã nguồn
 

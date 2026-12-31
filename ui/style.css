@@ -197,7 +197,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--amber); width: 16p
 .ovstage { padding: 28px 22px; border-radius: var(--radius); background: #2A3038; border: 1px solid var(--line); min-height: 220px; display: flex; align-items: flex-start; justify-content: center; }
 .ovstage .ov { width: 100%; max-width: 300px; }
 
-/* ---------- macro ---------- */
+/* ---------- list + editor layout ---------- */
 .mlist { flex: 1 1 280px; min-width: 0; padding: 6px; gap: 2px; }
 .mrow { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
 .mrow:hover { background: #1A1C22; }

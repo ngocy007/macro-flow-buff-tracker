@@ -93,9 +93,8 @@ pub fn key_code(k: &str) -> Option<u32> {
     } as u32)
 }
 
-/// Hotkey id of the "start / stop monitoring" combo; macros use ids from `MACRO_BASE` up.
+/// Hotkey id of the "start / stop monitoring" combo.
 pub const MONITOR_ID: i32 = 1;
-pub const MACRO_BASE: i32 = 100;
 
 /// Start the hotkey thread once; `on_press(id)` runs on that thread each time a registered hotkey fires.
 pub fn spawn(on_press: impl Fn(i32) + Send + 'static) {

@@ -3,7 +3,7 @@
 var Overlay = (function () {
   var state = { mode: 'hidden', buffs: [], editable: false, colorScheme: 'gold', hideUntilSeen: false };
   var appearance = { opacity: 1, fontScale: 1, paddingScale: 1, textColor: null, hideFrame: false };
-  var root, rowsBox, hint, lastH = 0, timers = [];
+  var root, rowsBox, hint, lastH = 0, timers = [], team = null;
 
   var STAGE_LABEL = { unknown: 'Chờ', active: 'Hiệu lực', cooling: 'Hồi chiêu', readySoon: 'Sắp xong', ready: 'Sẵn sàng' };
 
@@ -38,6 +38,12 @@ var Overlay = (function () {
       return { name: t.name, stage: 'cooling', expectedAtUnixMs: t.endsAtUnixMs, isTimer: true };
     }));
     if (timers.length) show = true;
+    if (team && team.running) {
+      show = true;
+      var near = team.showNear !== false, counting = team.countDeaths !== false;
+      buffs.push({ isTeam: true, name: !team.visible ? 'MẤT KHUNG ĐỘI' : near ? 'Gần ' + team.near + '/' + team.total : 'Cả đội',
+        label: counting ? 'Số lần chết' : '', text: counting ? String(team.deaths || 0) : '', warn: !team.visible });
+    }
     root.style.display = show ? '' : 'none';
     root.classList.toggle('editing', editing);
     root.classList.toggle('scheme-bw', state.colorScheme === 'blackWhite');
@@ -52,7 +58,7 @@ var Overlay = (function () {
     }
     var anyWarn = false;
     buffs.forEach(function (b, i) {
-      var v = rowView(b, now);
+      var v = b.isTeam ? { stage: b.warn ? 'readySoon' : 'unknown', label: b.label, text: b.text } : rowView(b, now);
       var r = rowsBox.children[i];
       r.dataset.stage = v.stage;
       r.children[0].textContent = b.name;
@@ -96,6 +102,8 @@ var Overlay = (function () {
       try { window.__TAURI__.window.getCurrentWindow().startDragging(); } catch (x) { /* ignore */ }
     });
     API.listen('buff-overlay-state', function (s) { state = Object.assign(state, s); render(); });
+    API.listen('roster-state', function (s) { team = s; render(); });
+    API.invoke('roster_state').then(function (s) { team = s; render(); }).catch(function () {});
     API.listen('timer-state', function (s) { timers = (s && s.timers) || []; render(); });
     API.invoke('get_timer_state').then(function (s) { timers = (s && s.timers) || []; render(); }).catch(function () {});
     API.listen('buff-overlay-appearance', function (a) { appearance = Object.assign(appearance, a); applyAppearance(); });

@@ -5,9 +5,9 @@ pub mod audio;
 pub mod capture;
 pub mod detect;
 pub mod hotkey;
-pub mod macros;
 pub mod timers;
 pub mod monitor;
+pub mod roster;
 pub mod updater;
 
 use base64::Engine;
@@ -217,7 +217,7 @@ fn stop_run(app: &AppHandle, sh: &Arc<Shared>) {
     }
     *sh.activity.lock() = "stopped".into();
     *sh.expected.lock() = None;
-    if !sh.edit_mode.load(Ordering::Relaxed) {
+    if !sh.edit_mode.load(Ordering::Relaxed) && !roster::running() {
         hide_overlay(app);
     }
     let _ = app.emit("buff-assistant-state", sh.state_json());
@@ -269,31 +269,6 @@ fn set_buff_hotkey(app: AppHandle, sh: S, hotkey: String) -> Res<Value> {
     Ok(emit_state(&app, &sh))
 }
 
-/// Save the whole macro list and re-register every macro hotkey.
-#[tauri::command]
-fn save_macros(app: AppHandle, sh: S, macros: Value) -> Res<Value> {
-    if !macros.is_array() {
-        return Err("Danh sách macro không hợp lệ".into());
-    }
-    sh.cfg.lock()["macros"] = macros;
-    sh.save();
-    let cfg = sh.cfg.lock().clone();
-    let errors = macros::register_all(&cfg);
-    Ok(json!({ "state": emit_state(&app, &sh), "errors": errors }))
-}
-
-#[tauri::command]
-fn play_macro(app: AppHandle, sh: S, id: String, delay_ms: Option<u64>) -> Res<()> {
-    let cfg = sh.cfg.lock().clone();
-    macros::start(&app, &cfg, &id, delay_ms.unwrap_or(0))
-}
-
-#[tauri::command]
-fn stop_macro(app: AppHandle) {
-    macros::stop(&app);
-}
-
-/// Save the whole timer list and re-register every timer hotkey.
 #[tauri::command]
 fn save_timers(app: AppHandle, sh: S, timers: Value) -> Res<Value> {
     if !timers.is_array() {
@@ -768,6 +743,78 @@ async fn set_buff_overlay_edit_mode(app: AppHandle, sh: S<'_>, enabled: bool) ->
     Ok(emit_state(&app, &sh))
 }
 
+// ---------- team death counter ----------
+
+#[tauri::command]
+async fn roster_start(app: AppHandle, sh: S<'_>) -> Res<()> {
+    roster::start(app.clone(), sh.inner().clone())?;
+    ensure_overlay(&app, &sh)
+}
+
+#[tauri::command]
+fn roster_stop(app: AppHandle, sh: S) {
+    roster::stop(&app, &sh);
+    if sh.run.lock().is_none() && !sh.edit_mode.load(Ordering::Relaxed) {
+        hide_overlay(&app);
+    }
+}
+
+#[tauri::command]
+fn roster_state(sh: S) -> Value {
+    let cfg = sh.cfg.lock()["roster"].clone();
+    roster::state(&cfg)
+}
+
+#[tauri::command]
+fn roster_config(sh: S) -> Value {
+    let c = sh.cfg.lock()["roster"].clone();
+    if c.is_object() {
+        c
+    } else {
+        roster::default_config()
+    }
+}
+
+#[tauri::command]
+fn roster_save_config(sh: S, roster: Value) {
+    sh.cfg.lock()["roster"] = roster;
+    sh.save();
+}
+
+#[tauri::command]
+fn roster_auto(sh: S, rows: u64, cols: u64) -> Res<Value> {
+    let t = sh.cfg.lock()["target"].clone();
+    let s = |k: &str| t[k].as_str().unwrap_or("").to_string();
+    let w = capture::find_target(&s("processName"), &s("windowTitle"), &s("className")).ok_or("Không thấy cửa sổ game")?;
+    let c = roster::auto_align(&capture::capture(&w.id)?, rows, cols)?;
+    // only the grid changes; the chosen options stay
+    let merged = {
+        let mut cfg = sh.cfg.lock();
+        if cfg["roster"].is_object() {
+            for k in ["rect", "rows", "cols"] {
+                cfg["roster"][k] = c[k].clone();
+            }
+        } else {
+            cfg["roster"] = c;
+        }
+        cfg["roster"].clone()
+    };
+    sh.save();
+    Ok(merged)
+}
+
+/// Write the report next to the config and show it in Explorer.
+#[tauri::command]
+fn roster_export_csv(sh: S, csv: String) -> Res<String> {
+    let dir = sh.dir.join("reports");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(format!("dem-chet-{}.csv", monitor::now_ms()));
+    // BOM so that Excel reads the Vietnamese text correctly
+    std::fs::write(&path, format!("\u{feff}{csv}")).map_err(|e| e.to_string())?;
+    let _ = std::process::Command::new("explorer").arg("/select,").arg(&path).spawn();
+    Ok(path.display().to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -807,9 +854,6 @@ pub fn run() {
             hotkey::spawn(move |id| {
                 if id == hotkey::MONITOR_ID {
                     toggle_monitor(&handle, &sh2);
-                } else {
-                    let cfg = sh2.cfg.lock().clone();
-                    macros::on_hotkey(&handle, &cfg, id);
                 }
             });
             let saved = sh.cfg.lock()["settings"]["hotkey"].as_str().unwrap_or("").to_string();
@@ -818,11 +862,7 @@ pub fn run() {
                     eprintln!("[hotkey] {e}");
                 }
             }
-            let cfg = sh.cfg.lock().clone();
-            for e in macros::register_all(&cfg) {
-                eprintln!("[macro hotkey] {e}");
-            }
-            for e in timers::register_all(&cfg) {
+            for e in timers::register_all(&sh.cfg.lock()) {
                 eprintln!("[timer hotkey] {e}");
             }
             timers::spawn_ticker(app.handle().clone(), sh.clone());
@@ -865,13 +905,17 @@ pub fn run() {
             get_buff_overlay_appearance,
             preview_buff_overlay_appearance,
             set_buff_overlay_edit_mode,
-            save_macros,
-            play_macro,
-            stop_macro,
             save_timers,
             start_timer,
             cancel_timer,
             get_timer_state,
+            roster_start,
+            roster_stop,
+            roster_state,
+            roster_config,
+            roster_save_config,
+            roster_export_csv,
+            roster_auto,
         ])
         .run(tauri::generate_context!())
         .expect("error while running macro-flow-recovered");

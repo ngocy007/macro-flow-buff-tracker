@@ -1,4 +1,4 @@
-/* Main window: sidebar + pages (monitor, game setup, buffs, macros, settings). */
+/* Main window: sidebar + pages (monitor, game setup, buffs, timers, settings). */
 var Manager = (function () {
   var M = {
     state: null, windows: [], assets: [], previewImg: null, previewWinId: null,
@@ -689,13 +689,13 @@ var Manager = (function () {
   var TEMPLATE = [
     '<div class="app">',
     '<nav class="side" aria-label="Điều hướng chính">',
-    '<div class="brand"><img src="logo.png" alt=""><div><b>Trợ thủ Buff</b><small>Hồi chiêu · hẹn giờ · macro</small></div></div>',
+    '<div class="brand"><img src="logo.png" alt=""><div><b>Trợ thủ Buff</b><small>Hồi chiêu · hẹn giờ · đếm chết</small></div></div>',
     '<div class="nav">',
     navBtn('monitor', 'Theo dõi', '<i id="navDot" class="ndot"></i>'),
     navBtn('setup', 'Thiết lập game'),
     navBtn('buffs', 'Buff', '<i id="navBuffCount" class="count"></i>'),
     navBtn('timer', 'Hẹn giờ', '<i id="navTimerCount" class="count"></i>'),
-    navBtn('macro', 'Macro', '<i id="navMacroCount" class="count"></i>'),
+    navBtn('roster', 'Đếm chết'),
     navBtn('settings', 'Cài đặt'),
     '</div>',
     '<div class="side-foot"><span class="lbl">Cửa sổ game</span><span class="val" id="sideTarget"></span>',
@@ -713,7 +713,6 @@ var Manager = (function () {
     '<div class="cols"><section id="tiles" class="tiles" aria-label="Trạng thái buff"></section>',
     '<aside class="mon-side">',
     '<section class="panel"><div class="phd"><h2>Hẹn giờ</h2><button type="button" class="btn small ghost" data-goto="timer">Quản lý</button></div><div id="monTimers" class="checks"></div></section>',
-    '<section class="panel"><div class="phd"><h2>Macro</h2><button type="button" class="btn small ghost" data-goto="macro">Quản lý</button></div><div id="monMacros" class="checks"></div></section>',
     '<section class="panel"><div class="phd"><h2>Nhật ký</h2><button id="btnClearLog" type="button" class="btn small ghost">Xóa</button></div><pre id="logBox" class="log"></pre></section>',
     '</aside></div></section>',
 
@@ -768,10 +767,9 @@ var Manager = (function () {
     /* timers */
     '<section class="page" data-page="timer">' + Timers.TEMPLATE + '</section>',
 
-    /* macro */
-    '<section class="page" data-page="macro">' + Macros.TEMPLATE + '</section>',
 
     /* settings */
+    '<section class="page" data-page="roster">' + Roster.TEMPLATE + '</section>',
     '<section class="page" data-page="settings">',
     '<header class="phead"><div><h1>Cài đặt</h1></div></header>',
     '<div class="tabs" role="tablist"><button type="button" role="tab" data-tab="overlay">Cửa sổ nổi</button><button type="button" role="tab" data-tab="sound">Âm thanh</button>',
@@ -799,7 +797,7 @@ var Manager = (function () {
 
     '<div class="tabpane panel" data-tab="hotkey" style="flex-direction:column;max-width:600px">',
     '<label class="fld"><span>Bật / tắt theo dõi</span><div class="row"><input id="hkInput" type="text" class="grow" style="height:48px;font-size:18px"><button id="btnHkClear" type="button" class="btn ghost">Xóa</button></div></label>',
-    '<p class="hint">Bấm vào ô rồi nhấn tổ hợp phím (ví dụ F8, Ctrl+Alt+B). Dùng được cả khi đang trong game. Nếu game chạy quyền Admin thì app cũng phải chạy quyền Admin. Phím tắt của từng macro đặt ở trang Macro.</p></div>',
+    '<p class="hint">Bấm vào ô rồi nhấn tổ hợp phím (ví dụ F8, Ctrl+Alt+B). Dùng được cả khi đang trong game. Nếu game chạy quyền Admin thì app cũng phải chạy quyền Admin.</p></div>',
 
     '<div class="tabpane panel" data-tab="adv" style="flex-direction:column;max-width:600px">',
     '<div class="grid2"><label class="fld"><span>Khung xác nhận buff xuất hiện</span><input id="advConfirm" type="number" min="1" max="10"></label>',
@@ -808,7 +806,7 @@ var Manager = (function () {
     '<div class="tabpane panel" data-tab="about" style="flex-direction:column;max-width:600px">',
     '<div style="display:flex;gap:8px;align-items:baseline"><span class="muted">Phiên bản hiện tại</span><b id="updVer" class="mono"></b></div>',
     '<div class="row"><button id="btnCheckUpd" type="button" class="btn primary">Kiểm tra cập nhật</button><span id="updStatus" class="hint"></span></div>',
-    '<p class="hint">App tự kiểm tra khi mở. Nếu có bản mới sẽ hỏi bạn; chọn cập nhật thì app tự tải, thay file và mở lại. Cấu hình, buff, hẹn giờ và macro được giữ nguyên.</p></div>',
+    '<p class="hint">App tự kiểm tra khi mở. Nếu có bản mới sẽ hỏi bạn; chọn cập nhật thì app tự tải, thay file và mở lại. Cấu hình, buff và hẹn giờ được giữ nguyên.</p></div>',
     '</section>',
 
     '</div></div>',
@@ -865,7 +863,7 @@ var Manager = (function () {
       $('#fName').value = 'Buff ' + (group().icons.length + 1);
       renderBuffs(); bindSound(); bindOverlay(); bindAdvanced(); bindHotkey(); bindUpdate(); setMode('search'); showRegion(); refreshStatus();
       Timers.init({ cfg: cfg, setState: setState, toast: toast, fail: fail, addLog: addLog, soundSelect: soundSelect });
-      Macros.init({ cfg: cfg, setState: setState, toast: toast, fail: fail, addLog: addLog, go: go });
+      Roster.init({ toast: toast, fail: fail });
       return loadWindows(false);
     }).catch(fail);
     setInterval(updateTiles, 250);
